@@ -59,13 +59,14 @@ import TypographySection from './properties/TypographySection.vue'
 import VariablesSection from './properties/VariablesSection.vue'
 import SlideSizeSection from './slides/SlideSizeSection.vue'
 
+const { advanced = true } = defineProps<{ advanced?: boolean }>()
 const store = useEditorStore()
 const libraryService = useLibraryService()
 const activeTool = computed(() => store.state.activeTool)
 const { selectedNode: node, selectedCount: multiCount } = useSelectionState()
 const swapBinding = usePropertyBinding('INSTANCE_SWAP')
 const swapLinked = computed(() => !!swapBinding.definition.value)
-const showBooleanOperations = computed(() => multiCount.value >= 2)
+const showBooleanOperations = computed(() => advanced && multiCount.value >= 2)
 const { getCommand } = useEditorCommands()
 const goToMainComponent = getCommand('selection.goToMainComponent')
 const detachInstance = getCommand('selection.detachInstance')
@@ -130,12 +131,12 @@ const panels = useMessages('panels')
         <SelectionActionsControl :show-boolean-operations="showBooleanOperations" />
       </template>
     </PanelHeader>
-    <StatusSection />
+    <StatusSection v-if="advanced" />
     <ComponentPropertiesSection />
     <!-- A deck places and sizes its slides. -->
     <template v-if="selectionMoves">
       <PositionSection />
-      <ConstraintsSection />
+      <ConstraintsSection v-if="advanced" />
       <SelectionLayoutSection />
     </template>
     <ScaleSection v-if="activeTool === 'SCALE'" />
@@ -144,11 +145,11 @@ const panels = useMessages('panels')
       <TypographySection />
       <FillSection />
       <StrokeSection />
-      <EffectsSection />
-      <SelectionColorsSection />
+      <EffectsSection v-if="advanced" />
+      <SelectionColorsSection v-if="advanced" />
     </template>
-    <LayoutGridSection v-if="supportsLayoutGuides" />
-    <ExportSection />
+    <LayoutGridSection v-if="advanced && supportsLayoutGuides" />
+    <ExportSection v-if="advanced" />
   </div>
 
   <!-- Single selection: retain one paused subtree while frame presets are shown. -->
@@ -178,7 +179,7 @@ const panels = useMessages('panels')
         </span>
         <template #actions>
           <IconButton
-            v-if="node.type === 'COMPONENT' || node.type === 'COMPONENT_SET'"
+            v-if="advanced && (node.type === 'COMPONENT' || node.type === 'COMPONENT_SET')"
             :label="panels.addVariant"
             data-test-id="add-variant"
             :disabled="!canAddVariant"
@@ -186,7 +187,7 @@ const panels = useMessages('panels')
           >
             <icon-lucide-diamond-plus class="size-3.5" />
           </IconButton>
-          <PropertyBindButton v-if="node.type === 'INSTANCE'" field="INSTANCE_SWAP" />
+          <PropertyBindButton v-if="advanced && node.type === 'INSTANCE'" field="INSTANCE_SWAP" />
           <TextContentControl v-if="node.type === 'TEXT'" :node-id="node.id" :text="node.text" />
           <InstanceUpdateAction
             v-if="node.type === 'INSTANCE'"
@@ -196,7 +197,7 @@ const panels = useMessages('panels')
             @review="openSelectedInstanceReview"
           />
           <SelectionActionsControl />
-          <template v-if="node.type === 'INSTANCE'">
+          <template v-if="advanced && node.type === 'INSTANCE'">
             <IconButton
               :label="goToMainComponent.label"
               data-test-id="instance-go-to-main"
@@ -216,21 +217,22 @@ const panels = useMessages('panels')
       </PanelHeader>
 
       <TextContentSection v-if="node.type === 'TEXT'" :node-id="node.id" />
-      <StatusSection />
+      <StatusSection v-if="advanced" />
       <ComponentPropertiesSection v-if="node.type === 'INSTANCE'" />
-      <VariantAuthoringSection
-        v-if="
-          node.type === 'COMPONENT_SET' ||
-          (node.type === 'COMPONENT' &&
-            node.parentId &&
-            store.graph.getNode(node.parentId)?.type === 'COMPONENT_SET')
-        "
-      />
-
-      <ComponentPropertyListSection />
-      <SlotAuthoringSection />
-      <!-- A main component's behaviour, or the role a layer has in a menu's or select's listing. -->
-      <BehaviourPanel />
+      <template v-if="advanced">
+        <VariantAuthoringSection
+          v-if="
+            node.type === 'COMPONENT_SET' ||
+            (node.type === 'COMPONENT' &&
+              node.parentId &&
+              store.graph.getNode(node.parentId)?.type === 'COMPONENT_SET')
+          "
+        />
+        <ComponentPropertyListSection />
+        <SlotAuthoringSection />
+        <!-- A main component's behaviour, or the role a layer has in a menu's or select's listing. -->
+        <BehaviourPanel />
+      </template>
 
       <!-- Presets size artboards; an icon is a glyph. -->
       <FramePresetSelect v-if="node.type === 'FRAME' && !readIcon(node)" />
@@ -243,23 +245,23 @@ const panels = useMessages('panels')
       <!-- A connector is placed and shaped by its ends, and styled by its line; a deck places its slides. -->
       <template v-if="node.type !== 'CONNECTOR' && layerMoves(node)">
         <PositionSection />
-        <ConstraintsSection />
+        <ConstraintsSection v-if="advanced" />
         <!-- A sticky note's size follows its text and its scale; Figma leaves W and H read-only. -->
         <LayoutSection v-if="layerResizes(node)" />
       </template>
       <ScaleSection v-if="activeTool === 'SCALE'" />
       <template v-if="freeStyle">
         <AppearanceSection />
-        <MaskSection />
+        <MaskSection v-if="advanced" />
         <TypographySection v-if="node.type === 'TEXT'" />
         <FillSection />
         <StrokeSection />
-        <EffectsSection />
-        <SelectionColorsSection />
+        <EffectsSection v-if="advanced" />
+        <SelectionColorsSection v-if="advanced" />
       </template>
-      <LayoutGridSection v-if="supportsLayoutGuides" />
+      <LayoutGridSection v-if="advanced && supportsLayoutGuides" />
 
-      <ExportSection />
+      <ExportSection v-if="advanced" />
     </div>
   </RetainedPanel>
 
@@ -270,9 +272,11 @@ const panels = useMessages('panels')
   >
     <PageSection />
     <SlideSizeSection v-if="filmstrip" />
-    <VariablesSection @open-dialog="openVariablesDialog(store)" />
-    <StatusesSection />
-    <DocumentSection />
-    <ExportSection />
+    <template v-if="advanced">
+      <VariablesSection @open-dialog="openVariablesDialog(store)" />
+      <StatusesSection />
+      <DocumentSection />
+      <ExportSection />
+    </template>
   </div>
 </template>

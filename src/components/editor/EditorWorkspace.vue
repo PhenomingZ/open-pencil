@@ -13,6 +13,7 @@ import { useMessages } from '@open-pencil/vue/i18n'
 import { floatingChatOpen, propertiesTab } from '@/app/ai/chat/panel'
 import { provideTabEditorStore } from '@/app/editor/active-store'
 import { appRuntimeConfig } from '@/app/runtime/config'
+import { LOOMARY_WORKSPACE } from '@/app/runtime/loomary-workspace'
 import { interfaceScaleFactor } from '@/app/shell/interface-scale'
 import { loadEditorLayout, saveEditorLayout } from '@/app/shell/layout-storage'
 import { appMenuShortcut } from '@/app/shell/menu/shortcut'
@@ -40,6 +41,7 @@ import IconButton from '@/components/ui/button/IconButton.vue'
 import VariablesDialog from '@/components/variables/VariablesDialog.vue'
 import splitterTheme from '@/theme/splitter'
 
+import LoomaryWorkspaceBar from './LoomaryWorkspaceBar.vue'
 import WorkspacePill from './WorkspacePill.vue'
 
 const showChrome = appRuntimeConfig.showChrome
@@ -135,7 +137,9 @@ const toolsStay = computed(() => {
  * canvas keeps its drawing surfaces and split views rather than starting new ones.
  */
 const showPanels = computed(() => store.state.showUI && !canvasAlone.value)
-const timelineShown = computed(() => showPanels.value && propertiesTab.value === 'motion')
+const timelineShown = computed(
+  () => !LOOMARY_WORKSPACE && showPanels.value && propertiesTab.value === 'motion'
+)
 const notesShown = computed(() => showPanels.value && resolveEditorProfile(store.state).filmstrip)
 const editor = useMessages('editor')
 // Until a room's document arrives there is nothing to edit, so its screen replaces the editor.
@@ -143,6 +147,7 @@ const { pending: roomPending } = useRoomActions()
 </script>
 
 <template>
+  <LoomaryWorkspaceBar v-if="LOOMARY_WORKSPACE" />
   <!-- The document's own fonts, so the notice follows its tab and goes with it. -->
   <FontStatusBanner />
   <div v-if="roomPending" :key="'room-' + tab.id" class="relative flex flex-1 overflow-hidden">
@@ -187,8 +192,8 @@ const { pending: roomPending } = useRoomActions()
           <div class="relative flex min-w-0 flex-1">
             <CanvasSplitRoot />
             <ActiveRoomOverlay />
-            <EditorToolbar v-if="showPanels || (toolsStay && !canvasAlone)" />
-            <template v-if="!showPanels">
+            <EditorToolbar v-if="!canvasAlone && (showPanels || toolsStay || LOOMARY_WORKSPACE)" />
+            <template v-if="!showPanels && !LOOMARY_WORKSPACE">
               <WorkspacePill
                 v-if="canvasAlone"
                 mode="preview"
@@ -267,7 +272,10 @@ const { pending: roomPending } = useRoomActions()
         :max-size="sidebarMaximum"
         class="flex flex-col"
       >
-        <div class="flex shrink-0 items-center gap-1 border-b border-border px-1.5 py-1.5">
+        <div
+          v-if="!LOOMARY_WORKSPACE"
+          class="flex shrink-0 items-center gap-1 border-b border-border px-1.5 py-1.5"
+        >
           <CollabPanel class="min-w-0 flex-1" />
           <PresentButton />
           <IconButton
@@ -297,7 +305,7 @@ const { pending: roomPending } = useRoomActions()
     <div class="relative flex min-w-0 flex-1">
       <EditorCanvas />
       <ActiveRoomOverlay />
-      <MobileHud />
+      <MobileHud v-if="!LOOMARY_WORKSPACE" />
       <EditorToolbar />
     </div>
     <MobileDrawer />

@@ -10,6 +10,7 @@ import { getActiveEditorStore } from '@/app/editor/active-store'
 import { pastePoint } from '@/app/editor/clipboard/paste/content'
 import { pasteHTMLAsLayers } from '@/app/editor/clipboard/paste/web'
 import { notificationMessages } from '@/app/i18n/notifications'
+import { LOOMARY_WORKSPACE } from '@/app/runtime/loomary-workspace'
 import {
   DOM_DOCUMENT_EXTENSIONS,
   isDOMDocumentFile,
@@ -73,18 +74,25 @@ function reportFailure(name: string, error: unknown): void {
 }
 
 /** What File → Place… offers: the images and SVG the canvas places, HTML pages, and Markdown. */
-const PLACEABLE = [
-  ...IMPORTABLE_RASTER_TYPES,
-  '.svg',
-  ...[...DOM_DOCUMENT_EXTENSIONS, ...MARKDOWN_EXTENSIONS].map((extension) => `.${extension}`)
-].join(',')
+const IMAGE_FILES = [...IMPORTABLE_RASTER_TYPES, '.svg']
+const PLACEABLE = LOOMARY_WORKSPACE
+  ? IMAGE_FILES.join(',')
+  : [
+      ...IMAGE_FILES,
+      ...[...DOM_DOCUMENT_EXTENSIONS, ...MARKDOWN_EXTENSIONS].map((extension) => `.${extension}`)
+    ].join(',')
 
 const placeDialog = useFileDialog({ accept: PLACEABLE, multiple: true, reset: true })
 
 placeDialog.onChange((files) => {
   if (!files || files.length === 0 || !showsDocument()) return
   const editor = getActiveEditorStore()
-  void placeFiles(editor, Array.from(files), pastePoint(editor))
+  const selected = Array.from(files)
+  void placeFiles(
+    editor,
+    LOOMARY_WORKSPACE ? filterCanvasFiles(selected) : selected,
+    pastePoint(editor)
+  )
 })
 
 /** File → Place…: picks images, SVG, HTML pages, or Markdown and places them in the view. */

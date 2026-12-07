@@ -9,8 +9,10 @@ import { resolveEditorProfile } from '@open-pencil/core'
 import { useMessages } from '@open-pencil/vue/i18n'
 
 import { useEditorStore } from '@/app/editor/active-store'
+import { LOOMARY_WORKSPACE } from '@/app/runtime/loomary-workspace'
 import { useMotionTransition } from '@/app/shell/motion/transitions'
 import ChatPanel from '@/components/chat/ChatPanel.vue'
+import AppButton from '@/components/ui/button/AppButton.vue'
 import {
   DRAWER_SPRING_DAMPING,
   DRAWER_SPRING_STIFFNESS,
@@ -34,6 +36,7 @@ const store = useEditorStore()
 const filmstrip = computed(() => resolveEditorProfile(store.state).filmstrip)
 const settings = useMessages('settings')
 const panels = useMessages('panels')
+const advanced = ref(false)
 
 const headerRef = ref<HTMLElement | null>(null)
 
@@ -48,8 +51,8 @@ const snap = computed({
 })
 
 function getDrawerTab(): DrawerTab {
-  if (store.state.activeRibbonTab === 'code') return 'code'
-  if (store.state.activeRibbonTab === 'ai') return 'ai'
+  if (!LOOMARY_WORKSPACE && store.state.activeRibbonTab === 'code') return 'code'
+  if (!LOOMARY_WORKSPACE && store.state.activeRibbonTab === 'ai') return 'ai'
   return store.state.panelMode === 'design' ? 'design' : 'layers'
 }
 
@@ -163,6 +166,7 @@ const drawerTransition = useMotionTransition({
           <div class="flex-1" />
 
           <TabsTrigger
+            v-if="!LOOMARY_WORKSPACE"
             data-test-id="mobile-ribbon-code"
             value="code"
             class="flex h-full cursor-pointer items-center justify-center px-3 transition-colors outline-none select-none data-[state=active]:text-primary"
@@ -172,6 +176,7 @@ const drawerTransition = useMotionTransition({
           </TabsTrigger>
 
           <TabsTrigger
+            v-if="!LOOMARY_WORKSPACE"
             data-test-id="mobile-ribbon-ai"
             value="ai"
             class="flex h-full cursor-pointer items-center justify-center px-3 transition-colors outline-none select-none data-[state=active]:text-primary"
@@ -199,17 +204,37 @@ const drawerTransition = useMotionTransition({
           <div data-test-id="mobile-drawer-design" class="flex h-full flex-col">
             <!-- The Comment tool turns the properties into the comments list, as on desktop. -->
             <CommentsPanel v-if="store.state.activeTool === 'COMMENT'" />
-            <DesignPanel v-else />
+            <template v-else>
+              <AppButton
+                v-if="LOOMARY_WORKSPACE"
+                variant="soft"
+                size="xs"
+                class="mx-2 self-end"
+                :aria-pressed="advanced"
+                @click="advanced = !advanced"
+              >
+                Advanced
+              </AppButton>
+              <DesignPanel :advanced="!LOOMARY_WORKSPACE || advanced" />
+            </template>
           </div>
         </TabsContent>
 
-        <TabsContent value="code" class="mt-0 h-full data-[state=inactive]:hidden">
+        <TabsContent
+          v-if="!LOOMARY_WORKSPACE"
+          value="code"
+          class="mt-0 h-full data-[state=inactive]:hidden"
+        >
           <div data-test-id="mobile-drawer-code" class="flex h-full flex-col">
             <CodePanel :active="isOpen && getDrawerTab() === 'code'" />
           </div>
         </TabsContent>
 
-        <TabsContent value="ai" class="mt-0 h-full data-[state=inactive]:hidden">
+        <TabsContent
+          v-if="!LOOMARY_WORKSPACE"
+          value="ai"
+          class="mt-0 h-full data-[state=inactive]:hidden"
+        >
           <div data-test-id="mobile-drawer-ai" class="flex h-full flex-col">
             <ChatPanel />
           </div>

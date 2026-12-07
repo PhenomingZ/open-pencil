@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useMessages } from '@open-pencil/vue/i18n'
 
+import { LOOMARY_WORKSPACE } from '@/app/runtime/loomary-workspace'
 import { resolvedAppTheme } from '@/app/shell/theme'
 import BrandMark from '@/components/brand/BrandMark.vue'
 import AppButton from '@/components/ui/button/AppButton.vue'
@@ -53,7 +54,7 @@ const editor = useMessages('editor')
       <icon-lucide-sidebar class="size-3.5" />
     </IconButton>
     <IconButton
-      v-if="mode === 'collapsed'"
+      v-if="mode === 'collapsed' && !LOOMARY_WORKSPACE"
       toggle
       :active="chatOpen"
       :label="chatOpen ? editor.closeChat : editor.openChat"

@@ -29,9 +29,12 @@ import { openPendingFiles } from '@/app/document/io/pending-open'
 import type { PendingOpenFile } from '@/app/document/io/pending-open'
 import { openWebLinkFromLocation, withoutWebLinkParams } from '@/app/document/io/web-link'
 import { setActiveEditorStore } from '@/app/editor/active-store'
+import { readFigDocument } from '@/app/document/io/fig'
+import { showImportedGraph } from '@/app/tabs/open/show'
 import { focusNodesByName } from '@/app/editor/selection/focus'
 import { notificationMessages } from '@/app/i18n/notifications'
 import { appRuntimeConfig } from '@/app/runtime/config'
+import { LOOMARY_TOOLS, LOOMARY_WORKSPACE } from '@/app/runtime/loomary-workspace'
 import { useDocumentDrop } from '@/app/shell/document-drop'
 import { useKeyboard } from '@/app/shell/keyboard/use'
 import { useEditorMenu } from '@/app/shell/menu/use'
@@ -97,11 +100,11 @@ const router = useRouter()
 const createdInitialTab = tabCount() === 0
 // Home is pinned first everywhere but tests and the demo, and opens in front, as Figma's does:
 // it is where a design or a board is started, with or without recent files to list.
-const pinHome = !appRuntimeConfig.test && !route.meta.demo
+const pinHome = !LOOMARY_WORKSPACE && !appRuntimeConfig.test && !route.meta.demo
 const showHomeFirst = route.path === '/' && pinHome
 // The view stays mounted from /demo to /, so Home is pinned once a route that has it is reached.
 watch(
-  () => !appRuntimeConfig.test && !route.meta.demo,
+  () => !LOOMARY_WORKSPACE && !appRuntimeConfig.test && !route.meta.demo,
   (pins) => {
     if (pins) ensureHomeTab()
   }
@@ -135,7 +138,7 @@ function openFirstTab(): Tab {
 // Block-scoped so the view does not keep the first tab's store after that tab closes.
 {
   const firstTab = activeTab.value ?? openFirstTab()
-  if (createdInitialTab && route.meta.demo && !appRuntimeConfig.test) {
+  if (!LOOMARY_WORKSPACE && createdInitialTab && route.meta.demo && !appRuntimeConfig.test) {
     openDemoDocument(firstTab.store).catch((error: unknown) => {
       console.error('[Demo] Could not open the demo document:', error)
       toast.error(
@@ -150,10 +153,13 @@ function openFirstTab(): Tab {
 
 // A first visit to the demo link is a first run too; the welcome there skips the tour offer.
 const welcomeShown =
-  createdInitialTab && (route.path === '/' || route.meta.demo) && !appRuntimeConfig.test
+  !LOOMARY_WORKSPACE &&
+  createdInitialTab &&
+  (route.path === '/' || route.meta.demo) &&
+  !appRuntimeConfig.test
     ? offerAISetupOnFirstRun({ inTour: route.meta.demo === true })
     : false
-const sharingStarted = startSharing()
+const sharingStarted = LOOMARY_WORKSPACE ? Promise.resolve() : startSharing()
 // Release builds show campaigns, such as the donation ask; development and test runs would only
 // be interrupted.
 const showsCampaigns = import.meta.env.PROD && !appRuntimeConfig.test
@@ -169,7 +175,7 @@ if (welcomeShown) {
     },
     { once: true }
   )
-} else {
+} else if (!LOOMARY_WORKSPACE) {
   // Asked once the window shows what it opened, not over the loading screen.
   whenever(
     () => !openingCloudLink.value,
@@ -189,9 +195,11 @@ useDocumentDrop()
 
 const collab = useCollab()
 provide(COLLAB_KEY, collab)
-exposeCollaborationActions(collab, joinRoomFromInput)
-exposeAutomationTestRequests()
-syncTabAddress(router, route)
+if (!LOOMARY_WORKSPACE) {
+  exposeCollaborationActions(collab, joinRoomFromInput)
+  exposeAutomationTestRequests()
+  syncTabAddress(router, route)
+}
 
 useEditorWheelGuard()
 
@@ -269,7 +277,40 @@ let stopWebMCP: (() => void) | undefined
 let stopEmbedderBridge: (() => void) | undefined
 let unmounted = false
 
+function attachEmbedderBridge(): void {
+  const embedder = readEmbedderOrigin(window.location.search)
+  if (!embedder || window.parent === window || unmounted) return
+  let embeddedDocument: Awaited<ReturnType<typeof openFileInNewTab>> | undefined
+  stopEmbedderBridge = startEmbedderBridge(embedder, window, {
+    async open(file) {
+      const current = LOOMARY_WORKSPACE ? embeddedDocument : undefined
+      if (current && getTabForStore(current)) {
+        if (current.hasUnsavedChanges()) throw new Error('The open design has unsaved changes')
+        const imported = await readFigDocument(file)
+        if (unmounted || !getTabForStore(current) || current.hasUnsavedChanges()) {
+          throw new Error('The open design changed before the update was ready')
+        }
+        await showImportedGraph(current, imported, () => current.setDocumentSource(file.name, 'fig'))
+        return current
+      }
+
+      const store = await openFileInNewTab(file)
+      if (LOOMARY_WORKSPACE) {
+        embeddedDocument = store
+        store.setHostRestrictions({ tools: LOOMARY_TOOLS })
+        store.state.showUI = false
+      }
+      return store
+    },
+    isOpen: (store) => getTabForStore(store) !== undefined
+  })
+}
+
 onMounted(async () => {
+  if (LOOMARY_WORKSPACE) {
+    attachEmbedderBridge()
+    return
+  }
   stopWebMCP = startWebMCP(getActiveStore)
   await startMCPRuntime(getActiveStore)
 
@@ -298,13 +339,7 @@ onMounted(async () => {
     } catch (error) {
       console.error('[Web link]', error)
     }
-    const embedder = readEmbedderOrigin(window.location.search)
-    if (embedder && window.parent !== window && !unmounted) {
-      stopEmbedderBridge = startEmbedderBridge(embedder, window, {
-        open: openFileInNewTab,
-        isOpen: (store) => getTabForStore(store) !== undefined
-      })
-    }
+    attachEmbedderBridge()
   }
 })
 
@@ -321,7 +356,7 @@ onUnmounted(() => {
 <template>
   <div data-test-id="editor-root" class="flex h-screen w-screen flex-col">
     <!-- First, because on the desktop it can be the window's title bar (`src/app/shell/title-bar`). -->
-    <TabBar />
+    <TabBar v-if="!LOOMARY_WORKSPACE" />
     <CloudMovingBanner />
     <FileApiBanner />
     <ColorSpaceBanner />
@@ -329,8 +364,9 @@ onUnmounted(() => {
     <CloudEditorUpdateBanner />
     <CloudCommunityBanner />
     <RenameSelectionDialog />
-    <CommandPalette />
+    <CommandPalette v-if="!LOOMARY_WORKSPACE" />
     <HomeWorkspace
+      v-if="!LOOMARY_WORKSPACE"
       v-show="activeTab && activeTab.kind !== 'document'"
       @new-document="createDocumentTab"
     />
