@@ -60,7 +60,7 @@ async function fetchResource(url: string): Promise<ArrayBuffer> {
 function unicodeRanges(value: string): FontSlice['ranges'] {
   return Array.from(value.matchAll(/U\+([0-9a-f?]+)(?:-([0-9a-f]+))?/giu), ([, start, end]) => [
     Number.parseInt(start.replaceAll('?', '0'), 16),
-    Number.parseInt(end ?? start.replaceAll('?', 'F'), 16)
+    Number.parseInt(end || start.replaceAll('?', 'F'), 16)
   ])
 }
 
