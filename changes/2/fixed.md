@@ -1,0 +1,1 @@
+- The embedded Loomary editor uses the same Inter and Chinese font files as Loomary website previews.
