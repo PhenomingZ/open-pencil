@@ -21,12 +21,14 @@ import {
   createTauriDownloadedFontCache,
   downloadedFontCacheSummary as tauriDownloadedFontCacheSummary
 } from '@/app/editor/fonts/cache'
+import { loadLoomaryFont } from '@/app/editor/fonts/loomary'
 import {
   findSystemPostScriptFace,
   forgetSystemFaces,
   listSystemFonts,
   loadSystemFont
 } from '@/app/editor/fonts/system'
+import { LOOMARY_WORKSPACE } from '@/app/runtime/loomary-workspace'
 import { isTauri } from '@/app/tauri/env'
 import { tauriFetch } from '@/app/tauri/http'
 import { IS_BROWSER, IS_TAURI } from '@/constants'
@@ -221,5 +223,9 @@ export async function loadFont(
   signal?: AbortSignal
 ): Promise<ArrayBuffer | null> {
   configureTauriFontCache()
+  if (LOOMARY_WORKSPACE) {
+    const data = await loadLoomaryFont(family, style, characters, signal)
+    if (data) return data
+  }
   return fontManager.loadFont(family, style, characters, signal)
 }
