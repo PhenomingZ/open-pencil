@@ -8,7 +8,9 @@ import { useMessages } from '@open-pencil/vue/i18n'
 import { vTestId } from '@open-pencil/vue/testing'
 
 import { useEditorStore } from '@/app/editor/active-store'
+import { LOOMARY_WORKSPACE } from '@/app/runtime/loomary-workspace'
 import AppMenu from '@/components/shell/AppMenu.vue'
+import IconButton from '@/components/ui/button/IconButton.vue'
 import SegmentedControl from '@/components/ui/select/SegmentedControl.vue'
 import splitterTheme from '@/theme/splitter'
 
@@ -42,8 +44,24 @@ const splitterStyles = tv(splitterTheme)({ direction: 'vertical' })
     class="flex min-w-0 flex-1 flex-col overflow-hidden border-e border-border bg-panel"
     style="contain: paint layout style"
   >
-    <AppMenu />
-    <div class="shrink-0 border-b border-border px-2 py-1.5">
+    <AppMenu v-if="!LOOMARY_WORKSPACE" />
+    <header
+      v-if="LOOMARY_WORKSPACE"
+      class="flex h-9 shrink-0 items-center justify-between border-b border-border px-2"
+    >
+      <span class="truncate text-xs font-medium">{{
+        activePanel === 'file' ? panels.layers : panels.assets
+      }}</span>
+      <IconButton
+        :label="panels.assets"
+        :active="activePanel === 'assets'"
+        toggle
+        @click="activePanel = activePanel === 'file' ? 'assets' : 'file'"
+      >
+        <icon-lucide-component class="size-4" />
+      </IconButton>
+    </header>
+    <div v-else class="shrink-0 border-b border-border px-2 py-1.5">
       <SegmentedControl
         v-model="panelModel"
         :options="panelOptions"

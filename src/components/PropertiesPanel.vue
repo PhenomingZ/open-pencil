@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { TabsContent, TabsList, TabsRoot, TabsTrigger } from 'reka-ui'
 import { tv } from 'tailwind-variants'
-import { computed, watchEffect } from 'vue'
+import { computed, ref, watchEffect } from 'vue'
 
 import { resolveEditorProfile } from '@open-pencil/core'
 import { useMessages } from '@open-pencil/vue/i18n'
@@ -10,8 +10,10 @@ import { useAIChat } from '@/app/ai/chat/use'
 import { isVersionHistoryOpen } from '@/app/cloud/integration'
 import { useEditorStore } from '@/app/editor/active-store'
 import { countIssues } from '@/app/editor/design-check/issues'
+import { LOOMARY_WORKSPACE } from '@/app/runtime/loomary-workspace'
 import ChatPanel from '@/components/chat/ChatPanel.vue'
 import { CloudVersionHistory } from '@/components/cloud/integration'
+import AppButton from '@/components/ui/button/AppButton.vue'
 import propertiesTabsTheme from '@/theme/panel/properties-tabs'
 
 import CodePanel from './CodePanel.vue'
@@ -30,6 +32,7 @@ const checkMessages = useMessages('design-check')
 const slideMessages = useMessages('slides')
 const motionMessages = useMessages('panels/motion')
 const store = useEditorStore()
+const advanced = ref(false)
 
 const tabStyles = propertiesTabs()
 /** The Comment tool turns the sidebar into the comments list, as in Figma; the tabs keep their state. */
@@ -64,9 +67,28 @@ const problemCount = computed(() => {
     class="flex min-w-0 flex-1 flex-col overflow-hidden border-s border-border bg-panel"
     style="contain: paint layout style"
   >
-    <CloudVersionHistory v-if="history" />
+    <template v-if="LOOMARY_WORKSPACE">
+      <header
+        class="flex h-9 shrink-0 items-center justify-between gap-1 border-b border-border px-2"
+      >
+        <span class="truncate text-xs font-medium">{{ panels.properties }}</span>
+        <AppButton
+          variant="soft"
+          size="xs"
+          data-test-id="loomary-advanced-properties"
+          :aria-pressed="advanced"
+          @click="advanced = !advanced"
+        >
+          <icon-lucide-sliders-horizontal class="size-3.5" />
+          Advanced
+        </AppButton>
+      </header>
+      <DesignPanel :advanced="advanced" />
+    </template>
+    <CloudVersionHistory v-else-if="history" />
     <CommentsPanel v-else-if="commenting" />
     <TabsRoot
+      v-if="!LOOMARY_WORKSPACE"
       v-show="!commenting && !history"
       v-model="activeTab"
       class="flex min-h-0 flex-1 flex-col"

@@ -6,6 +6,7 @@ import { placeFiles } from '@/app/document/io/place'
 import { getActiveEditorStoreOrNull } from '@/app/editor/active-store'
 import { isDesignTokenFileName } from '@/app/editor/tokens/design-tokens'
 import { importTokenFiles } from '@/app/editor/tokens/dialog'
+import { LOOMARY_WORKSPACE } from '@/app/runtime/loomary-workspace'
 import {
   isDOMDocumentFile,
   isMarkdownFile,
@@ -73,6 +74,8 @@ export function useDocumentDrop() {
     if (!event.dataTransfer || !hasFiles(event)) return
     // Without this the browser would navigate away to show the file.
     event.preventDefault()
+    // The canvas handles its own image drops. A project cannot open local documents in other tabs.
+    if (LOOMARY_WORKSPACE) return
     // Classify each file itself: `getAsFile()` may return a new `File`, not one from `files`.
     const dropped = droppedFiles(event.dataTransfer).filter(
       ({ file }) => filterCanvasFiles([file]).length === 0

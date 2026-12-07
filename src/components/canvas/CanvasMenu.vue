@@ -8,6 +8,7 @@ import {
   ContextMenuSubContent,
   ContextMenuPortal
 } from 'reka-ui'
+import { computed } from 'vue'
 import IconChevronRight from '~icons/lucide/chevron-right'
 
 import {
@@ -25,6 +26,7 @@ import type { CanvasContextTarget } from '@/app/editor/canvas/context-selection'
 import { createCanvasMenuActions } from '@/app/editor/canvas/menu/actions'
 import { useCanvasContextMenu } from '@/app/editor/canvas/menu/context'
 import { canvasMenuItemClass, canvasMenuShortcutClass } from '@/app/editor/canvas/menu/model'
+import { LOOMARY_WORKSPACE } from '@/app/runtime/loomary-workspace'
 import AppShortcutText from '@/components/ui/menu/AppShortcutText.vue'
 import { menu, useMenuUI } from '@/components/ui/menu/menu'
 import MenuScrollArea from '@/components/ui/menu/MenuScrollArea.vue'
@@ -44,7 +46,7 @@ const { canvasMenu } = useMenuModel()
 const t = useMessages('menu')
 const commentMessages = useMessages('comments')
 
-const entries = useCanvasContextMenu(
+const fullMenu = useCanvasContextMenu(
   () => ({
     target,
     commenting: store.state.activeTool === 'COMMENT',
@@ -58,6 +60,33 @@ const entries = useCanvasContextMenu(
     labels: { ...t.value, hideComments: commentMessages.value.hideComments }
   }),
   createCanvasMenuActions(store, selectedIds)
+)
+
+const basicClipboard = new Set(['context-copy', 'context-cut', 'context-paste'])
+const basicCommands = new Set<EditorCommandId>([
+  'selection.duplicate',
+  'selection.delete',
+  'selection.group',
+  'selection.ungroup',
+  'selection.frameSelection',
+  'selection.wrapInAutoLayout',
+  'selection.bringForward',
+  'selection.bringToFront',
+  'selection.sendBackward',
+  'selection.sendToBack',
+  'selection.toggleVisibility',
+  'selection.toggleLock'
+])
+
+const entries = computed(() =>
+  LOOMARY_WORKSPACE
+    ? fullMenu.value.filter(
+        (entry) =>
+          !entry.separator &&
+          ((entry.testId && basicClipboard.has(entry.testId)) ||
+            (entry.id && basicCommands.has(entry.id)))
+      )
+    : fullMenu.value
 )
 
 const menuCls = useMenuUI({
