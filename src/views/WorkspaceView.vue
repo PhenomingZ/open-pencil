@@ -34,6 +34,7 @@ import { setActiveEditorStore } from '@/app/editor/active-store'
 import { focusNodesByName } from '@/app/editor/selection/focus'
 import { notificationMessages } from '@/app/i18n/notifications'
 import { appRuntimeConfig } from '@/app/runtime/config'
+import { watchLoomaryDesignContext } from '@/app/runtime/loomary-design-context'
 import { LOOMARY_TOOLS, LOOMARY_WORKSPACE } from '@/app/runtime/loomary-workspace'
 import { useDocumentDrop } from '@/app/shell/document-drop'
 import { useKeyboard } from '@/app/shell/keyboard/use'
@@ -293,7 +294,12 @@ function attachEmbedderBridge(): void {
   const embedder = readEmbedderOrigin(window.location.search)
   if (!embedder || window.parent === window || unmounted) return
   let embeddedDocument: Awaited<ReturnType<typeof openFileInNewTab>> | undefined
+  let stopDesignContext: (() => void) | undefined
   let nextPageId: string | undefined
+  function trackDesignContext(store: NonNullable<typeof embeddedDocument>, origin: string) {
+    stopDesignContext?.()
+    stopDesignContext = watchLoomaryDesignContext(store, window.parent, origin)
+  }
   async function onPageMessage(event: MessageEvent) {
     if (event.origin !== embedder || event.source !== window.parent) return
     const message = event.data as { type?: unknown; pageId?: unknown } | null
@@ -337,6 +343,7 @@ function attachEmbedderBridge(): void {
           undefined,
           preferred
         )
+        if (!unmounted) trackDesignContext(current, embedder)
         return current
       }
 
@@ -354,12 +361,14 @@ function attachEmbedderBridge(): void {
       if (LOOMARY_WORKSPACE) {
         embeddedDocument = store
         store.setHostRestrictions({ tools: LOOMARY_TOOLS })
+        if (!unmounted) trackDesignContext(store, embedder)
       }
       return store
     },
     isOpen: (store) => getTabForStore(store) !== undefined
   })
   stopEmbedderBridge = () => {
+    stopDesignContext?.()
     stopPageMessages?.()
     stop()
   }

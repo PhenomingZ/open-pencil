@@ -1,0 +1,1 @@
+- The embedded Loomary canvas shares its active page and selected layers with the workspace.
