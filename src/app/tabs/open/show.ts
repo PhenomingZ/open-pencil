@@ -91,14 +91,15 @@ const documentShown = createEventHook<EditorStore>()
  */
 export const onTabDocumentShown = documentShown.on
 /**
- * Puts an imported graph into a tab's store and shows it where it was left, or its first page
- * fitted; `prepare` runs once the document is in, before the page is shown.
+ * Puts an imported graph into a tab's store and shows the preferred page, the remembered view,
+ * or the first page fitted. `prepare` runs once the document is in, before the page is shown.
  */
 export async function showImportedGraph(
   store: EditorStore,
   graph: SceneGraph,
   prepare?: () => void | Promise<void>,
-  load?: DocumentLoadSession
+  load?: DocumentLoadSession,
+  preferredPageId?: string
 ): Promise<void> {
   load?.update({ phase: 'materializing', detail: store.state.documentName })
   // The page this tab will show is prepared by switchPage below. Preparing the first page in a
@@ -109,10 +110,10 @@ export async function showImportedGraph(
   await prepare?.()
   try {
     load?.signal.throwIfAborted()
-    // A document opens where it was left; a new one on its first page, fitted.
-    const remembered = rememberedDocumentView(store)
-    const firstPageId = store.graph.getPages()[0]?.id ?? store.graph.rootId
-    const pageId = remembered?.pageId ?? firstPageId
+    const pages = store.graph.getPages()
+    const preferred = pages.find((page) => page.id === preferredPageId)
+    const remembered = preferred ? undefined : rememberedDocumentView(store)
+    const pageId = preferred?.id ?? remembered?.pageId ?? pages[0]?.id ?? store.graph.rootId
     load?.update({ phase: 'populating-page', detail: store.graph.getNode(pageId)?.name ?? null })
     // The view is placed before the first frame counts as shown, so the loader gives way to the
     // page drawn where it opens rather than one that then moves and fills in.

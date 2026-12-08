@@ -5,6 +5,7 @@ import { useMessages } from '@open-pencil/vue/i18n'
 
 import { createPlaceMenuActions } from '@/app/document/io/place'
 import { useEditorStore } from '@/app/editor/active-store'
+import { requestLoomaryDesignRefresh } from '@/app/runtime/loomary-workspace'
 import { createSaveMenuActions } from '@/app/shell/menu/save-actions'
 import AppButton from '@/components/ui/button/AppButton.vue'
 import IconButton from '@/components/ui/button/IconButton.vue'
@@ -13,6 +14,7 @@ import ZoomDropdown from './ZoomDropdown.vue'
 
 const menu = useMessages('menu')
 const panels = useMessages('panels')
+const common = useMessages('common')
 const store = useEditorStore()
 const { isMobile } = useViewportKind()
 const { getCommand } = useEditorCommands()
@@ -47,6 +49,13 @@ const { place } = createPlaceMenuActions()
       <icon-lucide-image-plus class="size-4" />
     </IconButton>
     <div class="flex-1" />
+    <IconButton
+      :label="common.refresh"
+      data-test-id="loomary-design-reload"
+      @click="requestLoomaryDesignRefresh"
+    >
+      <icon-lucide-refresh-cw class="size-4" />
+    </IconButton>
     <ZoomDropdown />
     <AppButton size="xs" variant="soft" data-test-id="loomary-design-save" @click="save">
       {{ menu.save }}
