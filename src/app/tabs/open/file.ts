@@ -54,6 +54,8 @@ export interface OpenInTabOptions {
   webPage?: OpenedWebPage
   /** Cancels the open, as the user cancelling it does: the tab it was opening closes. */
   signal?: AbortSignal
+  /** Selects the page to show first in an embedded document. */
+  preferredPage?: (graph: SceneGraph) => string | undefined
 }
 
 /**
@@ -62,7 +64,7 @@ export interface OpenInTabOptions {
  */
 export async function openFileInNewTab(
   file: File,
-  { handle, path, webPage, signal }: OpenInTabOptions = {}
+  { handle, path, webPage, signal, preferredPage }: OpenInTabOptions = {}
 ): Promise<EditorStore> {
   const domImport = webPage !== undefined || isDOMImportFile(file)
   const identity: DocumentSourceIdentity = {
@@ -152,7 +154,8 @@ export async function openFileInNewTab(
         store.setDocumentSource(file.name, sourceFormat, handle, path)
         if (isFig && path) watchOpenedFigCover(path, store)
       },
-      load
+      load,
+      preferredPage?.(imported)
     )
     if (isFig && path) refreshOpenedFigCover(path, store)
     signal?.throwIfAborted()

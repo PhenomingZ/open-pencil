@@ -16,3 +16,9 @@ export const LOOMARY_TOOLS: ReadonlySet<Tool> = new Set([
   'TEXT',
   'HAND'
 ])
+
+/** Asks the project host to reopen its saved design using its existing storage connection. */
+export function requestLoomaryDesignRefresh() {
+  const origin = readEmbedderOrigin(window.location.search)
+  if (origin) window.parent.postMessage({ type: 'loomary:design-refresh' }, origin)
+}

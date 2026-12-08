@@ -2,7 +2,7 @@
 import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import { useHead } from '@unhead/vue'
-import { whenever } from '@vueuse/core'
+import { useEventListener, whenever } from '@vueuse/core'
 import { computed, onMounted, onUnmounted, provide, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
@@ -25,12 +25,12 @@ import { bindDesktopRoomLinks } from '@/app/collab/room/links'
 import { COLLAB_KEY, useCollab } from '@/app/collab/use'
 import { openDemoDocument } from '@/app/demo/document'
 import { startEmbedderBridge } from '@/app/document/io/embedder'
+import { readFigDocument } from '@/app/document/io/fig'
+import { newestLoomaryPreviewPage } from '@/app/document/io/loomary-preview-page'
 import { openPendingFiles } from '@/app/document/io/pending-open'
 import type { PendingOpenFile } from '@/app/document/io/pending-open'
 import { openWebLinkFromLocation, withoutWebLinkParams } from '@/app/document/io/web-link'
 import { setActiveEditorStore } from '@/app/editor/active-store'
-import { readFigDocument } from '@/app/document/io/fig'
-import { showImportedGraph } from '@/app/tabs/open/show'
 import { focusNodesByName } from '@/app/editor/selection/focus'
 import { notificationMessages } from '@/app/i18n/notifications'
 import { appRuntimeConfig } from '@/app/runtime/config'
@@ -54,6 +54,7 @@ import {
   type Tab
 } from '@/app/tabs'
 import { syncTabAddress } from '@/app/tabs/address'
+import { showImportedGraph } from '@/app/tabs/open/show'
 import { isTauri } from '@/app/tauri/env'
 import { offerUsageStatsPrompt, startSharing, usageStatsPrompt } from '@/app/telemetry'
 import ColorSpaceBanner from '@/components/canvas/ColorSpaceBanner.vue'
@@ -277,12 +278,48 @@ let stopWebMCP: (() => void) | undefined
 let stopEmbedderBridge: (() => void) | undefined
 let unmounted = false
 
+async function showLoomaryDesignPage(
+  store: Awaited<ReturnType<typeof openFileInNewTab>>,
+  pageId: string
+) {
+  if (!store.graph.getPages().some((page) => page.id === pageId)) return false
+  await store.switchPage(pageId, {
+    beforePresentation: () => store.fitCurrentPageToViewport()
+  })
+  return store.state.currentPageId === pageId
+}
+
 function attachEmbedderBridge(): void {
   const embedder = readEmbedderOrigin(window.location.search)
   if (!embedder || window.parent === window || unmounted) return
   let embeddedDocument: Awaited<ReturnType<typeof openFileInNewTab>> | undefined
-  stopEmbedderBridge = startEmbedderBridge(embedder, window, {
+  let nextPageId: string | undefined
+  async function onPageMessage(event: MessageEvent) {
+    if (event.origin !== embedder || event.source !== window.parent) return
+    const message = event.data as { type?: unknown; pageId?: unknown } | null
+    const pageId =
+      typeof message?.pageId === 'string' && message.pageId.length <= 150
+        ? message.pageId
+        : undefined
+    if (message?.type === 'loomary:design-open-page') {
+      nextPageId = pageId
+    } else if (message?.type === 'loomary:design-show-page' && event.ports[0]) {
+      const port = event.ports[0]
+      const ok =
+        embeddedDocument && pageId && getTabForStore(embeddedDocument)
+          ? await showLoomaryDesignPage(embeddedDocument, pageId).catch(() => false)
+          : false
+      port.postMessage({ ok })
+      port.close()
+    }
+  }
+  const stopPageMessages = LOOMARY_WORKSPACE
+    ? useEventListener(window, 'message', onPageMessage)
+    : undefined
+  const stop = startEmbedderBridge(embedder, window, {
     async open(file) {
+      const pageId = nextPageId
+      nextPageId = undefined
       const current = LOOMARY_WORKSPACE ? embeddedDocument : undefined
       if (current && getTabForStore(current)) {
         if (current.hasUnsavedChanges()) throw new Error('The open design has unsaved changes')
@@ -290,20 +327,42 @@ function attachEmbedderBridge(): void {
         if (unmounted || !getTabForStore(current) || current.hasUnsavedChanges()) {
           throw new Error('The open design changed before the update was ready')
         }
-        await showImportedGraph(current, imported, () => current.setDocumentSource(file.name, 'fig'))
+        const preferred = imported.getPages().some((page) => page.id === pageId)
+          ? pageId
+          : (newestLoomaryPreviewPage(imported, current.graph) ?? current.state.currentPageId)
+        await showImportedGraph(
+          current,
+          imported,
+          () => current.setDocumentSource(file.name, 'fig'),
+          undefined,
+          preferred
+        )
         return current
       }
 
-      const store = await openFileInNewTab(file)
+      const store = await openFileInNewTab(
+        file,
+        LOOMARY_WORKSPACE
+          ? {
+              preferredPage: (graph) =>
+                graph.getPages().some((page) => page.id === pageId)
+                  ? pageId
+                  : newestLoomaryPreviewPage(graph)
+            }
+          : undefined
+      )
       if (LOOMARY_WORKSPACE) {
         embeddedDocument = store
         store.setHostRestrictions({ tools: LOOMARY_TOOLS })
-        store.state.showUI = false
       }
       return store
     },
     isOpen: (store) => getTabForStore(store) !== undefined
   })
+  stopEmbedderBridge = () => {
+    stopPageMessages?.()
+    stop()
+  }
 }
 
 onMounted(async () => {
