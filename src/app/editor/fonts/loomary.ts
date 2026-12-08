@@ -5,6 +5,18 @@ import interUpright from '@open-pencil/core/assets/InterVariable.ttf?url'
 import { fontManager, fontWeightMatchOrder, sfntFont } from '@open-pencil/core/text'
 import { faceLoadKey, parseFontStyle } from '@open-pencil/scene-graph/font-style'
 
+const MANROPE = '/loomary-fonts/v1/manrope.ttf'
+const OUTFIT = '/loomary-fonts/v1/outfit.woff2'
+
+// Match the website's aliases and the names used by layers edited directly in Design.
+const BUNDLED_VARIABLE_FONTS = new Map<string, { upright: string; italic?: string }>([
+  ['Inter', { upright: interUpright, italic: interItalic }],
+  ['Loomary Hero Manrope', { upright: MANROPE }],
+  ['Manrope', { upright: MANROPE }],
+  ['Loomary Outfit', { upright: OUTFIT }],
+  ['Outfit', { upright: OUTFIT }]
+])
+
 // Loomary's generated pages use these same versioned stylesheets and WOFF2 slices.
 const CHINESE_FONTS = new Map([
   ['Noto Sans SC', 'noto-sans-sc'],
@@ -130,8 +142,9 @@ export async function loadLoomaryFont(
   signal?.throwIfAborted()
   try {
     const face = parseFontStyle(style)
-    if (family === 'Inter') {
-      const file = face.italic ? interItalic : interUpright
+    const bundledFaces = BUNDLED_VARIABLE_FONTS.get(family)
+    const file = face.italic ? bundledFaces?.italic : bundledFaces?.upright
+    if (file) {
       const bundled = await registerFiles(
         family,
         face.italic ? 'Regular Italic' : 'Regular',

@@ -9,6 +9,19 @@ precedence = "override"
 SPDX-FileCopyrightText = "2026 Danila Poyarkov and OpenPencil contributors"
 SPDX-License-Identifier = "MIT"
 
+# Fonts redistributed unchanged from Loomary's website, each with its license.
+[[annotations]]
+path = ["public/loomary-fonts/v1/manrope.ttf", "public/loomary-fonts/v1/manrope-OFL.txt"]
+precedence = "override"
+SPDX-FileCopyrightText = "2018–2019 The Manrope Project Authors (https://github.com/googlefonts/manrope)"
+SPDX-License-Identifier = "OFL-1.1"
+
+[[annotations]]
+path = ["public/loomary-fonts/v1/outfit.woff2", "public/loomary-fonts/v1/outfit-OFL.txt"]
+precedence = "override"
+SPDX-FileCopyrightText = "2021 The Outfit Project Authors (https://github.com/Outfitio/Outfit-Fonts)"
+SPDX-License-Identifier = "OFL-1.1"
+
 # OpenPencil Cloud's server, relay, and administration, and the pages it serves for signing in,
 # account security, and administration.
 [[annotations]]
