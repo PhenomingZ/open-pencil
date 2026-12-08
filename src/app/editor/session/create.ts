@@ -39,6 +39,7 @@ import {
   type AppSwitchPageOptions
 } from '@/app/editor/session/types'
 import { notificationMessages } from '@/app/i18n/notifications'
+import { LOOMARY_WORKSPACE } from '@/app/runtime/loomary-workspace'
 import { toast } from '@/app/shell/ui'
 import { IS_TAURI } from '@/constants'
 
@@ -60,6 +61,7 @@ function buildEditorStore(initialGraph?: SceneGraph) {
     skipInitialGraphSetup: !!initialGraph,
     getUserName: () => useCollabIdentity().name.value
   })
+  if (LOOMARY_WORKSPACE) editor.setTool('HAND')
   const canvasReadiness = createDeferred<undefined>()
   const io = new IORegistry(BUILTIN_IO_FORMATS)
   bindClipboardNotifications(editor)
