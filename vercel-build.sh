@@ -16,3 +16,4 @@ tar -xzf "$engine_archive" -C packages/html-engine --strip-components=1 package/
 export VITE_OPENPENCIL_CLOUD=off VITE_LOOMARY_WORKSPACE=1
 cd "$build_tmp"
 npx --yes --package=bun@1.4.4 -c 'cd "$LOOMARY_EDITOR_SOURCE" && bun install --frozen-lockfile && bun run build:packages && bun run vite build'
+node "$LOOMARY_EDITOR_SOURCE/vercel-output.mjs"
